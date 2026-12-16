@@ -323,7 +323,7 @@
         <li>In Supabase, open <b>Authentication > Sign In / Providers > Email</b>. Turn <b>Confirm email ON</b> and leave <b>Allow new users to sign up ON</b>.</li>
         <li>Open <b>Authentication > Emails > Templates > Confirm signup</b>. Copy the template below into the email body and save. It sends the actual one-time code using <code>{{ .Token }}</code>, not just a confirmation link.</li>
         <li>For delivery to other people's Gmail addresses, configure <b>Authentication > Emails > SMTP Settings</b> with an email provider. Supabase's built-in sender only supports project team addresses and currently limits sending to 2 emails per hour. If template editing is locked on your plan, configure custom SMTP first.</li>
-        <li>In <b>Authentication > URL Configuration</b>, allow <code>https://vericodified.github.io/Skibidi.IO/</code> as a redirect URL.</li>
+        <li>In <b>Authentication > URL Configuration</b>, set <b>Site URL</b> to <code>https://vericodified.github.io/Skibidi.IO/</code> and add that same URL under <b>Redirect URLs</b>. (If links land on <code>localhost:3000</code>, this step is missing.)</li>
         <li>Upload this file to your <b>Skibidi.IO</b> repo as <code>index.html</code>. Sign up, check your inbox, and enter the code on this page. No extra SQL is required.</li>
     </ol>
     <label for="confirmationTemplate" id="confirmationTemplateLabel">Confirm signup email body</label>
@@ -751,10 +751,28 @@ document.addEventListener('mousedown', e => {
 });
 
 /* ---------------- Init ---------------- */
+/* If someone lands here from an old/expired email link, explain it instead
+   of leaving a dead #error=... URL. */
+function handleAuthHashError() {
+    const hash = window.location.hash || '';
+    if (!hash.includes('error=')) return;
+    const params = new URLSearchParams(hash.slice(1));
+    const code = params.get('error_code') || '';
+    const desc = params.get('error_description') || '';
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+    openDropdown('signup');
+    if (code === 'otp_expired' || /expired|invalid/i.test(desc)) {
+        msg('suMsg', 'That email link expired or was already used. Links break when a newer code is requested. Use the newest code from your latest email instead — or click Resend code.', 'err');
+    } else {
+        msg('suMsg', 'That email link did not work (' + (desc || code || 'unknown error') + '). Request a fresh code below.', 'err');
+    }
+}
+
 async function init() {
     restorePendingSignup();
     renderSignupStep();
     renderAuth();
+    handleAuthHashError();
     if (!sb) { toast('Supabase library failed to load. Sign in is unavailable.', true); return; }
     sb.auth.onAuthStateChange((_event, session) => {
         if (suppressAuthUi) return;
