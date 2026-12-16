@@ -8,146 +8,191 @@
 <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<style>
-    /* Only the open/close transforms live here; component styling uses Tailwind. */
-    [hidden] { display: none !important; }
-    .dropdown { opacity: 0; visibility: hidden; transform: translateX(-50%) translateY(-14px) scale(.98); }
-    .dropdown.open { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0) scale(1); }
-    #toast { transform: translateX(-50%) translateY(-140%); }
+<style type="text/tailwindcss">
+    @theme {
+        --font-sans: 'Space Grotesk', sans-serif;
+        --font-mono: 'JetBrains Mono', monospace;
+        --color-navy: #1E2A43;
+    }
+
+    /* Things Tailwind utilities can't cleanly express in one class */
+    body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background:
+            radial-gradient(60vw 50vh at 15% 0%, rgba(6, 182, 212, .16), transparent 70%),
+            radial-gradient(55vw 45vh at 90% 100%, rgba(16, 185, 129, .16), transparent 70%);
+        z-index: 0;
+    }
+
+    /* JS toggles .open */
+    .dropdown {
+        opacity: 0;
+        visibility: hidden;
+        transform: translateX(-50%) translateY(-14px) scale(.98);
+        transition: opacity .28s ease, transform .28s ease, visibility .28s;
+    }
+    .dropdown.open {
+        opacity: 1;
+        visibility: visible;
+        transform: translateX(-50%) translateY(0) scale(1);
+    }
+
+    /* JS toggles .msg.show + variant */
+    .msg { display: none; }
+    .msg.show { display: block; }
+    .msg.err { background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.5); color: #fca5a5; }
+    .msg.ok { background: rgba(16,185,129,.12); border: 1px solid rgba(16,185,129,.5); color: #86efac; }
+    .msg.info { background: rgba(56,189,248,.1); border: 1px solid rgba(56,189,248,.4); color: #7dd3fc; }
+
+    /* JS toggles .show / .bad */
+    #toast { transform: translateX(-50%) translateY(-140%); transition: transform .3s ease; }
     #toast.show { transform: translateX(-50%) translateY(0); }
+    #toast.bad { border-color: #f87171; color: #fecaca; }
+
     @media (prefers-reduced-motion: reduce) {
-        .dropdown, #toast { transition-duration: .01ms !important; }
+        *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
     }
 </style>
 </head>
-<body class="min-h-screen overflow-x-hidden bg-[#1E2A43] font-['Space_Grotesk'] text-white">
-<div aria-hidden="true" class="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_15%_0%,rgba(6,182,212,.16),transparent_60%),radial-gradient(ellipse_at_90%_100%,rgba(16,185,129,.16),transparent_60%)]"></div>
-<div id="app" class="relative z-10">
-    <nav class="relative flex min-h-16 flex-wrap items-center justify-between gap-3 border-b-2 border-slate-600 px-3.5 py-3 sm:px-[30px] sm:py-3.5">
-        <a href="#" class="cursor-pointer text-3xl font-semibold tracking-tight text-green-500 [text-shadow:0_0_10px_rgba(34,197,94,.85),0_0_26px_rgba(34,197,94,.45)]">Skibidi.IO</a>
+<body class="min-h-screen m-0 bg-navy text-white font-sans overflow-x-hidden">
+<div id="app" class="relative z-[1]">
+    <nav class="flex flex-row justify-between items-center relative gap-3 sm:gap-5 border-b-2 border-slate-700 px-4 py-3 sm:px-[30px] sm:py-[14px] flex-wrap sm:flex-nowrap">
+        <a href="#" class="text-[#22c55e] text-3xl font-semibold tracking-[0.02em] cursor-pointer [text-shadow:0_0_10px_rgba(34,197,94,.85),0_0_26px_rgba(34,197,94,.45)]">Skibidi.IO</a>
         <div class="flex flex-row items-center gap-2 sm:gap-3" id="navBtns">
-            <button onclick="openDropdown('signup')" id="navSignup" class="cursor-pointer rounded-[18px] border border-white/35 bg-linear-to-b from-emerald-400 to-emerald-600 px-3 py-2 text-sm font-bold text-emerald-950 shadow-[0_6px_24px_rgba(16,185,129,.45)] transition duration-200 hover:scale-105 hover:brightness-110 active:scale-95 disabled:cursor-wait disabled:opacity-55 sm:px-[18px]">Sign Up</button>
-            <button onclick="openDropdown('signin')" id="navSignin" class="cursor-pointer rounded-[18px] border border-white/35 bg-linear-to-b from-emerald-400 to-emerald-600 px-3 py-2 text-sm font-bold text-emerald-950 shadow-[0_6px_24px_rgba(16,185,129,.45)] transition duration-200 hover:scale-105 hover:brightness-110 active:scale-95 disabled:cursor-wait disabled:opacity-55 sm:px-[18px]">Sign In</button>
-            <span id="navUser" class="hidden items-center gap-2 rounded-full border border-emerald-400/50 bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-200 sm:px-4"></span>
-            <button onclick="signOut()" id="navLogout" class="hidden cursor-pointer rounded-[14px] border border-emerald-400/50 bg-white/5 px-3 py-2 text-sm font-semibold text-emerald-200 transition duration-200 hover:-translate-y-0.5 hover:bg-emerald-500/15 sm:px-4">Sign Out</button>
+            <button onclick="openDropdown('signup')" id="navSignup" class="bg-gradient-to-b from-emerald-400 to-emerald-600 text-[#052e22] font-bold border border-white/35 rounded-[18px] shadow-[0_6px_24px_rgba(16,185,129,.45),inset_0_1px_1px_rgba(255,255,255,.6)] cursor-pointer transition-all duration-200 hover:scale-105 hover:shadow-[0_8px_34px_rgba(16,185,129,.7)] hover:brightness-[1.07] active:scale-[.98] disabled:opacity-55 disabled:cursor-wait disabled:transform-none px-3 py-2 sm:px-[18px] sm:py-[9px] text-[.82rem] sm:text-[.9rem]">Sign Up</button>
+            <button onclick="openDropdown('signin')" id="navSignin" class="bg-gradient-to-b from-emerald-400 to-emerald-600 text-[#052e22] font-bold border border-white/35 rounded-[18px] shadow-[0_6px_24px_rgba(16,185,129,.45),inset_0_1px_1px_rgba(255,255,255,.6)] cursor-pointer transition-all duration-200 hover:scale-105 hover:shadow-[0_8px_34px_rgba(16,185,129,.7)] hover:brightness-[1.07] active:scale-[.98] disabled:opacity-55 disabled:cursor-wait disabled:transform-none px-3 py-2 sm:px-[18px] sm:py-[9px] text-[.82rem] sm:text-[.9rem]">Sign In</button>
+            <span id="navUser" class="hidden items-center gap-2 bg-emerald-500/12 border border-emerald-400/50 text-emerald-200 rounded-full px-3 py-2 sm:px-[14px] sm:py-[7px] text-[.82rem] sm:text-[.85rem] font-semibold"><span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span></span>
+            <button onclick="signOut()" id="navLogout" class="hidden bg-white/5 border border-emerald-400/45 text-emerald-200 rounded-[14px] cursor-pointer font-semibold transition-all duration-200 hover:bg-emerald-500/15 hover:border-emerald-400 hover:-translate-y-px disabled:opacity-55 disabled:cursor-wait px-3 py-2 sm:px-[14px] sm:py-[9px] text-[.82rem] sm:text-[.85rem]">Sign Out</button>
         </div>
     </nav>
 
     <main id="blur" class="transition-all duration-300">
-        <div class="relative flex min-h-[62vh] flex-col items-center justify-center gap-5 px-5 pb-2.5 pt-10 text-center">
-            <h1 class="text-[clamp(3.2rem,10vw,7rem)] leading-none font-bold text-cyan-300 [text-shadow:0_0_18px_rgba(6,182,212,.9),0_0_55px_rgba(6,182,212,.5)]">Skibidi.IO</h1>
+        <div class="flex flex-col gap-5 items-center justify-center relative text-center min-h-[62vh] px-5 pt-10 pb-[10px]">
+            <h1 class="font-bold leading-none text-[#67e8f9] [font-size:clamp(3.2rem,10vw,7rem)] [text-shadow:0_0_18px_rgba(6,182,212,.9),0_0_55px_rgba(6,182,212,.5)]">Skibidi.IO</h1>
             <p class="text-2xl text-emerald-400 [text-shadow:0_0_14px_rgba(16,185,129,.85)]">Home of the skibidi!</p>
-            <p class="text-[clamp(1.8rem,4.5vw,3.75rem)] font-semibold text-blue-400 [text-shadow:0_0_18px_rgba(59,130,246,.85)]" id="heroCta">Sign Up today!</p>
-            <button onclick="openDropdown('signup')" id="heroBtn" class="cursor-pointer rounded-[18px] border border-white/35 bg-linear-to-b from-emerald-400 to-emerald-600 px-10 py-3.5 text-lg font-bold text-emerald-950 shadow-[0_6px_24px_rgba(16,185,129,.45)] transition duration-200 hover:scale-105 hover:brightness-110 active:scale-95 disabled:opacity-55">Sign Up</button>
-            <p id="secondaryblur" class="mt-1.5 max-w-[560px] text-sm text-blue-300/85">
+            <p class="text-blue-400 [text-shadow:0_0_18px_rgba(59,130,246,.85)] [font-size:clamp(1.8rem,4.5vw,3.75rem)] font-semibold" id="heroCta">Sign Up today!</p>
+            <button onclick="openDropdown('signup')" id="heroBtn" class="bg-gradient-to-b from-emerald-400 to-emerald-600 text-[#052e22] font-bold border border-white/35 rounded-[18px] shadow-[0_6px_24px_rgba(16,185,129,.45),inset_0_1px_1px_rgba(255,255,255,.6)] cursor-pointer transition-all duration-200 hover:scale-105 hover:shadow-[0_8px_34px_rgba(16,185,129,.7)] hover:brightness-[1.07] active:scale-[.98] px-[42px] py-[14px] text-[1.05rem]">Sign Up</button>
+            <p id="secondaryblur" class="text-blue-300 text-[.9rem] max-w-[560px] opacity-85 mt-[6px]">
                 Sign up, confirm the code in your inbox, and you're in.
             </p>
         </div>
 
         <!-- Account card (shown when signed in) -->
-        <section id="accountCard" class="mx-auto mb-[70px] hidden max-w-[620px] px-5">
-            <div class="rounded-[26px] border border-emerald-400/30 bg-linear-to-br from-white/7 to-white/2 p-[26px] shadow-[0_20px_50px_rgba(0,0,0,.35)]">
-                <div class="mb-5 flex items-center gap-4">
-                    <div class="flex size-[62px] shrink-0 items-center justify-center rounded-[20px] bg-linear-to-br from-emerald-400 to-cyan-600 text-[1.7rem] font-bold text-emerald-950 shadow-[0_8px_24px_rgba(16,185,129,.4)]" id="accAvatar">S</div>
+        <section id="accountCard" class="hidden max-w-[620px] mx-auto mb-[70px] px-5">
+            <div class="bg-[linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.02))] border border-emerald-400/30 rounded-[26px] p-[26px] shadow-[0_20px_50px_rgba(0,0,0,.35)]">
+                <div class="flex items-center gap-4 mb-5">
+                    <div class="w-[62px] h-[62px] rounded-[20px] bg-[linear-gradient(145deg,#34d399,#0891b2)] text-[#04231b] font-bold text-[1.7rem] flex items-center justify-center shadow-[0_8px_24px_rgba(16,185,129,.4)] shrink-0" id="accAvatar">S</div>
                     <div>
                         <div class="text-2xl font-bold text-emerald-200" id="accName">Username</div>
-                        <div class="text-sm text-slate-500">You're signed in</div>
+                        <div class="text-[.82rem] text-slate-500">You're signed in 🎉</div>
                     </div>
                 </div>
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div class="rounded-xl border border-white/10 bg-white/5 px-3 py-2.5"><span class="mb-1 block text-xs tracking-widest text-slate-500 uppercase">Email</span><strong class="break-all text-sm font-semibold text-slate-200" id="accEmail">—</strong></div>
-                    <div class="rounded-xl border border-white/10 bg-white/5 px-3 py-2.5"><span class="mb-1 block text-xs tracking-widest text-slate-500 uppercase">Username</span><strong class="break-all text-sm font-semibold text-slate-200" id="accUser">—</strong></div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="bg-white/[.04] border border-white/[.09] rounded-xl px-3 py-[10px]">
+                        <span class="block text-[.7rem] text-slate-500 uppercase tracking-[.08em] mb-[3px]">Email</span>
+                        <strong class="text-[.92rem] font-semibold text-slate-200 break-all" id="accEmail">—</strong>
+                    </div>
+                    <div class="bg-white/[.04] border border-white/[.09] rounded-xl px-3 py-[10px]">
+                        <span class="block text-[.7rem] text-slate-500 uppercase tracking-[.08em] mb-[3px]">Username</span>
+                        <strong class="text-[.92rem] font-semibold text-slate-200 break-all" id="accUser">—</strong>
+                    </div>
                 </div>
-                <div class="mt-[18px] flex flex-wrap gap-2.5">
-                    <button onclick="signOut()" class="cursor-pointer rounded-[14px] border border-emerald-400/50 bg-white/5 px-4 py-2.5 font-semibold text-emerald-200 transition duration-200 hover:-translate-y-0.5 hover:bg-emerald-500/15">Sign Out</button>
-                    <button onclick="resetPassword()" class="cursor-pointer rounded-[14px] border border-emerald-400/50 bg-white/5 px-4 py-2.5 font-semibold text-emerald-200 transition duration-200 hover:-translate-y-0.5 hover:bg-emerald-500/15">Email me a password reset</button>
+                <div class="mt-[18px] flex gap-[10px] flex-wrap">
+                    <button onclick="signOut()" class="bg-white/5 border border-emerald-400/45 text-emerald-200 rounded-[14px] cursor-pointer font-semibold transition-all duration-200 hover:bg-emerald-500/15 hover:border-emerald-400 hover:-translate-y-px px-4 py-[10px]">Sign Out</button>
+                    <button onclick="resetPassword()" class="bg-white/5 border border-emerald-400/45 text-emerald-200 rounded-[14px] cursor-pointer font-semibold transition-all duration-200 hover:bg-emerald-500/15 hover:border-emerald-400 hover:-translate-y-px px-4 py-[10px]">Email me a password reset</button>
                 </div>
-                <p class="mt-3.5 text-xs text-slate-500">Joined <span id="accJoined">—</span> · Session stays active on this device.</p>
+                <p class="text-slate-500 text-[.76rem] mt-[14px]">Joined <span id="accJoined">—</span> · Session stays active on this device.</p>
             </div>
         </section>
     </main>
 
-    <footer class="px-5 pb-8 text-center text-xs text-slate-500">Skibidi.IO · powered by Supabase Auth</footer>
+    <footer class="text-center text-slate-600 text-[.78rem] px-5 pb-[34px]">
+        Skibidi.IO · powered by Supabase Auth
+    </footer>
 </div>
 
 <!-- SIGN UP -->
-<div class="dropdown fixed top-[74px] left-1/2 z-60 max-h-[calc(100vh-90px)] w-[calc(100vw-24px)] max-w-[560px] overflow-y-auto rounded-[20px] border border-white/15 bg-linear-to-br from-[#2b2b2b] to-[#1b1b1b] px-[18px] pt-[22px] pb-6 text-left shadow-[0_26px_70px_rgba(0,0,0,.6),0_0_34px_rgba(16,185,129,.16)] transition-[opacity,transform,visibility] duration-300 sm:top-[88px] sm:max-h-[calc(100vh-110px)] sm:rounded-[26px] sm:px-[26px] sm:pt-[26px] sm:pb-7" id="signup" role="dialog" aria-label="Sign Up">
-    <button class="absolute top-3.5 right-[18px] cursor-pointer text-[26px] leading-none text-slate-400 transition duration-200 hover:scale-120 hover:text-white" onclick="closeDropdowns()" aria-label="Close">×</button>
-    <h2 class="mb-1 text-3xl font-bold text-emerald-400 [text-shadow:0_0_16px_rgba(16,185,129,.6)]" id="signupTitle">Sign Up</h2>
-    <p class="mb-5 text-sm text-slate-400" id="signupSubtitle">Create your account, then enter the confirmation code emailed to you.</p>
-    <div class="mb-4 hidden rounded-xl border px-3 py-2.5 text-sm leading-snug whitespace-pre-line break-words" id="suMsg" role="status" aria-live="polite"></div>
+<div class="dropdown fixed left-1/2 top-[74px] sm:top-[88px] w-[min(560px,calc(100vw-24px))] max-h-[calc(100vh-90px)] sm:max-h-[calc(100vh-110px)] overflow-y-auto bg-[linear-gradient(160deg,#2b2b2b,#1b1b1b)] border border-white/16 rounded-[20px] sm:rounded-[26px] shadow-[0_26px_70px_rgba(0,0,0,.6),0_0_34px_rgba(16,185,129,.16),inset_0_1px_1px_rgba(255,255,255,.14)] p-[22px_18px_24px] sm:p-[26px_26px_28px] z-[60] text-left" id="signup" role="dialog" aria-label="Sign Up">
+    <button class="absolute top-[14px] right-[18px] bg-transparent border-0 text-slate-400 text-[26px] leading-none cursor-pointer transition-all duration-200 hover:text-white hover:scale-120" onclick="closeDropdowns()" aria-label="Close">×</button>
+    <h2 id="signupTitle" class="text-[1.9rem] font-bold m-0 mb-1 text-emerald-400 [text-shadow:0_0_16px_rgba(16,185,129,.6)]">Sign Up</h2>
+    <p class="sub text-slate-400 text-[.86rem] mb-5" id="signupSubtitle">Create your account, then enter the confirmation code emailed to you.</p>
+    <div class="msg rounded-xl px-3 py-[10px] text-[.86rem] mb-4 leading-[1.45]" id="suMsg" role="status" aria-live="polite"></div>
     <form id="suForm" autocomplete="on">
         <div class="mb-4">
-            <label class="mb-1.5 block text-sm font-semibold tracking-wide text-emerald-300" for="suEmail">Email</label>
-            <input class="w-full rounded-xl border border-slate-700 bg-[#0b1320] px-3.5 py-3 font-['JetBrains_Mono'] text-base text-emerald-400 outline-none transition focus:border-emerald-500 focus:ring-3 focus:ring-emerald-500/20 placeholder:text-slate-600" id="suEmail" type="email" autocomplete="email" required placeholder="you@example.com">
+            <label for="suEmail" class="block text-[.82rem] font-semibold text-emerald-300 mb-[6px] tracking-[.03em]">Email</label>
+            <input class="w-full box-border bg-[#0b1320] border border-slate-700 text-emerald-400 font-mono text-base px-[14px] py-3 rounded-xl outline-none transition-all duration-200 focus:border-emerald-500 focus:shadow-[0_0_0_3px_rgba(16,185,129,.18)] placeholder:text-slate-600" id="suEmail" type="email" autocomplete="email" required placeholder="you@example.com">
         </div>
-        <div class="grid grid-cols-1 gap-x-3.5 sm:grid-cols-2">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-[14px]">
             <div class="mb-4">
-                <label class="mb-1.5 block text-sm font-semibold tracking-wide text-emerald-300" for="suUser">Username</label>
-                <input class="w-full rounded-xl border border-slate-700 bg-[#0b1320] px-3.5 py-3 font-['JetBrains_Mono'] text-base text-emerald-400 outline-none transition focus:border-emerald-500 focus:ring-3 focus:ring-emerald-500/20 placeholder:text-slate-600" id="suUser" type="text" autocomplete="username" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" title="3-24 letters, numbers or underscores" placeholder="skibidi_king">
+                <label for="suUser" class="block text-[.82rem] font-semibold text-emerald-300 mb-[6px] tracking-[.03em]">Username</label>
+                <input class="w-full box-border bg-[#0b1320] border border-slate-700 text-emerald-400 font-mono text-base px-[14px] py-3 rounded-xl outline-none transition-all duration-200 focus:border-emerald-500 focus:shadow-[0_0_0_3px_rgba(16,185,129,.18)] placeholder:text-slate-600" id="suUser" type="text" autocomplete="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" placeholder="skibidi_king">
+                <p class="text-slate-500 text-[.76rem] mt-[6px]">3-20 characters: letters, numbers, underscores.</p>
             </div>
             <div class="mb-4">
-                <label class="mb-1.5 block text-sm font-semibold tracking-wide text-emerald-300" for="suPass">Password</label>
+                <label for="suPass" class="block text-[.82rem] font-semibold text-emerald-300 mb-[6px] tracking-[.03em]">Password</label>
                 <div class="relative">
-                    <input class="w-full rounded-xl border border-slate-700 bg-[#0b1320] px-3.5 py-3 pr-13 font-['JetBrains_Mono'] text-base text-emerald-400 outline-none transition focus:border-emerald-500 focus:ring-3 focus:ring-emerald-500/20 placeholder:text-slate-600" id="suPass" type="password" autocomplete="new-password" required minlength="6" placeholder="6+ characters">
-                    <button type="button" class="pw-toggle absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer px-2 py-2 text-[11px] font-bold tracking-wider text-slate-500 hover:text-emerald-400" data-toggle="suPass">SHOW</button>
+                    <input class="w-full box-border bg-[#0b1320] border border-slate-700 text-emerald-400 font-mono text-base px-[14px] py-3 pr-[52px] rounded-xl outline-none transition-all duration-200 focus:border-emerald-500 focus:shadow-[0_0_0_3px_rgba(16,185,129,.18)] placeholder:text-slate-600" id="suPass" type="password" autocomplete="new-password" required minlength="6" placeholder="6+ characters">
+                    <button type="button" class="pw-toggle absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-0 text-slate-500 cursor-pointer text-[11px] font-bold p-2 tracking-[.05em] hover:text-emerald-400" data-toggle="suPass">SHOW</button>
                 </div>
             </div>
         </div>
-        <button type="submit" class="w-full cursor-pointer rounded-[18px] border border-white/35 bg-linear-to-b from-emerald-400 to-emerald-600 p-[13px] text-base font-bold text-emerald-950 shadow-[0_6px_24px_rgba(16,185,129,.45)] transition duration-200 hover:scale-[1.02] hover:brightness-110 active:scale-[.98] disabled:cursor-wait disabled:opacity-55" id="suSubmit">Send Confirmation Code</button>
+        <button type="submit" class="w-full bg-gradient-to-b from-emerald-400 to-emerald-600 text-[#052e22] font-bold border border-white/35 rounded-[18px] shadow-[0_6px_24px_rgba(16,185,129,.45),inset_0_1px_1px_rgba(255,255,255,.6)] cursor-pointer transition-all duration-200 hover:scale-105 hover:shadow-[0_8px_34px_rgba(16,185,129,.7)] hover:brightness-[1.07] active:scale-[.98] disabled:opacity-55 disabled:cursor-wait disabled:transform-none px-[13px] py-[13px] text-base" id="suSubmit">Send Confirmation Code</button>
     </form>
     <form id="verifyForm" hidden>
-        <p class="mb-5 text-sm text-slate-400">Email: <strong class="break-all text-emerald-200" id="verifyEmail"></strong></p>
+        <p class="sub text-slate-400 text-[.86rem] mb-5">Email: <strong id="verifyEmail" class="text-emerald-200 break-all"></strong></p>
         <div class="mb-4">
-            <label class="mb-1.5 block text-sm font-semibold tracking-wide text-emerald-300" for="suCode">6-digit confirmation code</label>
-            <input class="w-full rounded-xl border border-slate-700 bg-[#0b1320] px-3.5 py-3 text-center font-['JetBrains_Mono'] text-2xl tracking-[.3em] text-emerald-400 outline-none transition focus:border-emerald-500 focus:ring-3 focus:ring-emerald-500/20 placeholder:text-slate-600" id="suCode" name="confirmation_code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required placeholder="000000" aria-describedby="codeHint">
-            <p class="mt-2 text-xs text-slate-500" id="codeHint">Enter the 6 digits from your latest email. Check Spam if you do not see it.</p>
+            <label for="suCode" class="block text-[.82rem] font-semibold text-emerald-300 mb-[6px] tracking-[.03em]">Confirmation code</label>
+            <input class="w-full box-border bg-[#0b1320] border border-slate-700 text-emerald-400 font-mono px-[14px] py-3 rounded-xl outline-none transition-all duration-200 focus:border-emerald-500 focus:shadow-[0_0_0_3px_rgba(16,185,129,.18)] placeholder:text-slate-600 tracking-[.3em] text-center text-2xl" id="suCode" name="confirmation_code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required placeholder="000000" aria-describedby="codeHint">
+            <p class="text-slate-500 text-[.76rem] mt-2" id="codeHint">Enter the 6-digit code from your latest email. Check Spam if you do not see it.</p>
         </div>
-        <button type="submit" class="w-full cursor-pointer rounded-[18px] border border-white/35 bg-linear-to-b from-emerald-400 to-emerald-600 p-[13px] text-base font-bold text-emerald-950 shadow-[0_6px_24px_rgba(16,185,129,.45)] transition duration-200 hover:scale-[1.02] hover:brightness-110 active:scale-[.98] disabled:cursor-wait disabled:opacity-55" id="verifySubmit">Verify & Sign In</button>
-        <div class="mt-3 flex flex-wrap gap-2.5">
-            <button type="button" class="min-h-11 flex-1 cursor-pointer rounded-[14px] border border-emerald-400/50 bg-white/5 px-3 py-2.5 font-semibold text-emerald-200 transition duration-200 hover:-translate-y-0.5 hover:bg-emerald-500/15 disabled:cursor-wait disabled:opacity-55" id="resendCode">Resend code</button>
-            <button type="button" class="min-h-11 flex-1 cursor-pointer rounded-[14px] border border-emerald-400/50 bg-white/5 px-3 py-2.5 font-semibold text-emerald-200 transition duration-200 hover:-translate-y-0.5 hover:bg-emerald-500/15 disabled:cursor-wait disabled:opacity-55" id="changeEmail">Use a different email</button>
+        <button type="submit" class="w-full bg-gradient-to-b from-emerald-400 to-emerald-600 text-[#052e22] font-bold border border-white/35 rounded-[18px] shadow-[0_6px_24px_rgba(16,185,129,.45),inset_0_1px_1px_rgba(255,255,255,.6)] cursor-pointer transition-all duration-200 hover:scale-105 hover:shadow-[0_8px_34px_rgba(16,185,129,.7)] hover:brightness-[1.07] active:scale-[.98] disabled:opacity-55 disabled:cursor-wait disabled:transform-none px-[13px] py-[13px] text-base" id="verifySubmit">Verify & Sign In</button>
+        <div class="flex flex-wrap gap-[10px] mt-3">
+            <button type="button" class="flex-1 min-h-[44px] bg-white/5 border border-emerald-400/45 text-emerald-200 rounded-[14px] cursor-pointer font-semibold transition-all duration-200 hover:bg-emerald-500/15 hover:border-emerald-400 hover:-translate-y-px disabled:opacity-55 disabled:cursor-wait px-3 py-[10px]" id="resendCode">Resend code</button>
+            <button type="button" class="flex-1 min-h-[44px] bg-white/5 border border-emerald-400/45 text-emerald-200 rounded-[14px] cursor-pointer font-semibold transition-all duration-200 hover:bg-emerald-500/15 hover:border-emerald-400 hover:-translate-y-px disabled:opacity-55 disabled:cursor-wait px-3 py-[10px]" id="changeEmail">Use a different email</button>
         </div>
-        <p class="mt-3 text-xs text-slate-500">The code is checked by Supabase. It is never saved to your profile.</p>
+        <p class="text-slate-500 text-[.76rem] mt-3">The code is checked by Supabase. It is never saved to your profile.</p>
     </form>
     <p class="mt-4 text-center">
-        <button type="button" class="cursor-pointer text-sm text-emerald-400 underline underline-offset-4 hover:[text-shadow:0_0_10px_rgba(16,185,129,.8)]" onclick="openDropdown('signin')">Already have an account? Sign In!</button>
+        <span class="switch-link text-emerald-400 cursor-pointer text-[.86rem] underline underline-offset-[3px] hover:[text-shadow:0_0_10px_rgba(16,185,129,.8)]" onclick="openDropdown('signin')">Already have an account? Sign In!</span>
     </p>
 </div>
 
 <!-- SIGN IN -->
-<div class="dropdown fixed top-[74px] left-1/2 z-60 max-h-[calc(100vh-90px)] w-[calc(100vw-24px)] max-w-[560px] overflow-y-auto rounded-[20px] border border-white/15 bg-linear-to-br from-[#2b2b2b] to-[#1b1b1b] px-[18px] pt-[22px] pb-6 text-left shadow-[0_26px_70px_rgba(0,0,0,.6),0_0_34px_rgba(16,185,129,.16)] transition-[opacity,transform,visibility] duration-300 sm:top-[88px] sm:max-h-[calc(100vh-110px)] sm:rounded-[26px] sm:px-[26px] sm:pt-[26px] sm:pb-7" id="signin" role="dialog" aria-label="Sign In">
-    <button class="absolute top-3.5 right-[18px] cursor-pointer text-[26px] leading-none text-slate-400 transition duration-200 hover:scale-120 hover:text-white" onclick="closeDropdowns()" aria-label="Close">×</button>
-    <h2 class="mb-1 text-3xl font-bold text-emerald-400 [text-shadow:0_0_16px_rgba(16,185,129,.6)]">Sign In</h2>
-    <p class="mb-5 text-sm text-slate-400">Welcome back. Use your email or username with your password.</p>
-    <div class="mb-4 hidden rounded-xl border px-3 py-2.5 text-sm leading-snug whitespace-pre-line break-words" id="siMsg" role="status" aria-live="polite"></div>
+<div class="dropdown fixed left-1/2 top-[74px] sm:top-[88px] w-[min(560px,calc(100vw-24px))] max-h-[calc(100vh-90px)] sm:max-h-[calc(100vh-110px)] overflow-y-auto bg-[linear-gradient(160deg,#2b2b2b,#1b1b1b)] border border-white/16 rounded-[20px] sm:rounded-[26px] shadow-[0_26px_70px_rgba(0,0,0,.6),0_0_34px_rgba(16,185,129,.16),inset_0_1px_1px_rgba(255,255,255,.14)] p-[22px_18px_24px] sm:p-[26px_26px_28px] z-[60] text-left" id="signin" role="dialog" aria-label="Sign In">
+    <button class="absolute top-[14px] right-[18px] bg-transparent border-0 text-slate-400 text-[26px] leading-none cursor-pointer transition-all duration-200 hover:text-white hover:scale-120" onclick="closeDropdowns()" aria-label="Close">×</button>
+    <h2 class="text-[1.9rem] font-bold m-0 mb-1 text-emerald-400 [text-shadow:0_0_16px_rgba(16,185,129,.6)]">Sign In</h2>
+    <p class="sub text-slate-400 text-[.86rem] mb-5">Welcome back. Sign in with your email or username.</p>
+    <div class="msg rounded-xl px-3 py-[10px] text-[.86rem] mb-4 leading-[1.45]" id="siMsg"></div>
     <form id="siForm" autocomplete="on">
         <div class="mb-4">
-            <label class="mb-1.5 block text-sm font-semibold tracking-wide text-emerald-300" for="siEmail">Email or username</label>
-            <input class="w-full rounded-xl border border-slate-700 bg-[#0b1320] px-3.5 py-3 font-['JetBrains_Mono'] text-base text-emerald-400 outline-none transition focus:border-emerald-500 focus:ring-3 focus:ring-emerald-500/20 placeholder:text-slate-600" id="siEmail" type="text" autocomplete="username" required placeholder="you@example.com or skibidi_king">
+            <label for="siEmail" class="block text-[.82rem] font-semibold text-emerald-300 mb-[6px] tracking-[.03em]">Email or username</label>
+            <input class="w-full box-border bg-[#0b1320] border border-slate-700 text-emerald-400 font-mono text-base px-[14px] py-3 rounded-xl outline-none transition-all duration-200 focus:border-emerald-500 focus:shadow-[0_0_0_3px_rgba(16,185,129,.18)] placeholder:text-slate-600" id="siEmail" type="text" autocomplete="username" required placeholder="you@example.com or your username">
         </div>
         <div class="mb-4">
-            <label class="mb-1.5 block text-sm font-semibold tracking-wide text-emerald-300" for="siPass">Password</label>
+            <label for="siPass" class="block text-[.82rem] font-semibold text-emerald-300 mb-[6px] tracking-[.03em]">Password</label>
             <div class="relative">
-                <input class="w-full rounded-xl border border-slate-700 bg-[#0b1320] px-3.5 py-3 pr-13 font-['JetBrains_Mono'] text-base text-emerald-400 outline-none transition focus:border-emerald-500 focus:ring-3 focus:ring-emerald-500/20 placeholder:text-slate-600" id="siPass" type="password" autocomplete="current-password" required placeholder="your password">
-                <button type="button" class="pw-toggle absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer px-2 py-2 text-[11px] font-bold tracking-wider text-slate-500 hover:text-emerald-400" data-toggle="siPass">SHOW</button>
+                <input class="w-full box-border bg-[#0b1320] border border-slate-700 text-emerald-400 font-mono text-base px-[14px] py-3 pr-[52px] rounded-xl outline-none transition-all duration-200 focus:border-emerald-500 focus:shadow-[0_0_0_3px_rgba(16,185,129,.18)] placeholder:text-slate-600" id="siPass" type="password" autocomplete="current-password" required placeholder="your password">
+                <button type="button" class="pw-toggle absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-0 text-slate-500 cursor-pointer text-[11px] font-bold p-2 tracking-[.05em] hover:text-emerald-400" data-toggle="siPass">SHOW</button>
             </div>
         </div>
-        <button type="submit" class="w-full cursor-pointer rounded-[18px] border border-white/35 bg-linear-to-b from-emerald-400 to-emerald-600 p-[13px] text-base font-bold text-emerald-950 shadow-[0_6px_24px_rgba(16,185,129,.45)] transition duration-200 hover:scale-[1.02] hover:brightness-110 active:scale-[.98] disabled:cursor-wait disabled:opacity-55" id="siSubmit">Sign In</button>
+        <button type="submit" class="w-full bg-gradient-to-b from-emerald-400 to-emerald-600 text-[#052e22] font-bold border border-white/35 rounded-[18px] shadow-[0_6px_24px_rgba(16,185,129,.45),inset_0_1px_1px_rgba(255,255,255,.6)] cursor-pointer transition-all duration-200 hover:scale-105 hover:shadow-[0_8px_34px_rgba(16,185,129,.7)] hover:brightness-[1.07] active:scale-[.98] disabled:opacity-55 disabled:cursor-wait disabled:transform-none px-[13px] py-[13px] text-base" id="siSubmit">Sign In</button>
     </form>
     <p class="mt-4 text-center">
-        <button type="button" class="cursor-pointer text-sm text-emerald-400 underline underline-offset-4 hover:[text-shadow:0_0_10px_rgba(16,185,129,.8)]" onclick="openDropdown('signup')">Don't have an account? Sign Up!</button>
+        <span class="switch-link text-emerald-400 cursor-pointer text-[.86rem] underline underline-offset-[3px] hover:[text-shadow:0_0_10px_rgba(16,185,129,.8)]" onclick="openDropdown('signup')">Dont have an account? Sign Up!</span>
     </p>
-    <p class="mt-2.5 text-center">
-        <button type="button" class="cursor-pointer text-xs text-emerald-400 underline underline-offset-4 hover:[text-shadow:0_0_10px_rgba(16,185,129,.8)]" onclick="resetPassword(true)">Forgot your password?</button>
+    <p class="mt-[10px] text-center">
+        <span class="switch-link text-emerald-400 cursor-pointer text-[.76rem] underline underline-offset-[3px] hover:[text-shadow:0_0_10px_rgba(16,185,129,.8)]" onclick="resetPassword(true)">Forgot your password?</span>
     </p>
 </div>
 
-<div id="toast" class="fixed top-[18px] left-1/2 z-100 max-w-[90vw] rounded-[14px] border border-emerald-400 bg-[#162033] px-[18px] py-[11px] text-center text-sm font-semibold text-emerald-100 shadow-[0_12px_30px_rgba(0,0,0,.45)] transition-transform duration-300" role="status" aria-live="polite"></div>
+<div id="toast" class="fixed top-[18px] left-1/2 bg-[#162033] border border-emerald-400 text-emerald-100 px-[18px] py-[11px] rounded-[14px] text-[.9rem] font-semibold z-[100] shadow-[0_12px_30px_rgba(0,0,0,.45)] max-w-[90vw] text-center" role="status" aria-live="polite"></div>
 
 <script>
-    /* =====================================================================
-    CONFIG — Skibidi.IO Supabase project.
+/* =====================================================================
+   CONFIG — same Supabase project you already use for the demon list.
    Safe to be public: this is the publishable/anon key.
    ===================================================================== */
 const CONFIG = {
@@ -174,10 +219,7 @@ const RESEND_WAIT_MS = 60000;
 function toast(text, bad = false) {
     const t = $('toast');
     t.textContent = text;
-    t.classList.toggle('border-red-400', bad);
-    t.classList.toggle('text-red-200', bad);
-    t.classList.toggle('border-emerald-400', !bad);
-    t.classList.toggle('text-emerald-100', !bad);
+    t.classList.toggle('bad', bad);
     t.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => t.classList.remove('show'), 3600);
@@ -185,12 +227,7 @@ function toast(text, bad = false) {
 function msg(id, text, kind) {
     const el = $(id);
     el.textContent = text || '';
-    el.classList.toggle('hidden', !text);
-    el.classList.remove('border-red-400/50', 'bg-red-500/10', 'text-red-300', 'border-emerald-400/50', 'bg-emerald-500/10', 'text-emerald-200', 'border-sky-400/40', 'bg-sky-400/10', 'text-sky-300');
-    if (!text) return;
-    if (kind === 'ok') el.classList.add('border-emerald-400/50', 'bg-emerald-500/10', 'text-emerald-200');
-    else if (kind === 'info') el.classList.add('border-sky-400/40', 'bg-sky-400/10', 'text-sky-300');
-    else el.classList.add('border-red-400/50', 'bg-red-500/10', 'text-red-300');
+    el.className = 'msg rounded-xl px-3 py-[10px] text-[.86rem] mb-4 leading-[1.45]' + (text ? ' show ' + (kind || 'err') : '');
 }
 function closeDropdowns() { document.querySelectorAll('.dropdown.open').forEach(d => d.classList.remove('open')); }
 function openDropdown(id) {
@@ -204,39 +241,82 @@ function openDropdown(id) {
 }
 function friendly(err) {
     const m = String(err?.message || err || 'Something went wrong.');
-    if (err?.status === 500) return 'Supabase returned HTTP 500 while processing signup. The browser reached Supabase; its private Auth logs are needed to identify whether the failure was SMTP, the email template, or a database hook.';
-    if (/invalid login credentials/i.test(m)) return 'Wrong email or password. Try again, or Sign Up if you don\'t have an account.';
-    if (/database error saving new user/i.test(m)) return 'Could not create the account. The username may have just been claimed by someone else. Check availability again or view Auth Logs for the exact cause.';
+    if (/invalid login credentials/i.test(m)) return 'Wrong email/username or password. Try again, or Sign Up if you don\'t have an account.';
     if (err?.code === 'otp_expired' || /token.*expired|token.*invalid|invalid.*token/i.test(m)) return 'That code is incorrect, expired, or already used. Enter the newest code from your inbox or resend it.';
-    if (/user already registered|already been registered/i.test(m)) return 'That email already has an account. Use Sign In instead.';
+    if (/user already registered|already been registered/i.test(m) || /account with this email already exists/i.test(m)) return 'An account with this email already exists. Sign in instead.';
+    if (/duplicate key value.*profiles_username|profiles_username_lower_unique/i.test(m)) return 'That username is already taken. Pick another one.';
+    if (/duplicate key value.*profiles_email|profiles_email_lower_unique/i.test(m)) return 'An account with this email already exists. Sign in instead.';
     if (/password should be at least|password is too short/i.test(m)) return 'Password must be at least 6 characters.';
     if (/unable to validate email|invalid email|email address.*invalid/i.test(m)) return 'That email address looks invalid.';
     if (err?.code === 'email_not_confirmed' || /email not confirmed/i.test(m)) return 'Confirm your email with the code from your inbox before signing in.';
-    if (/email address not authorized|can only send.*team|email_address_not_authorized/i.test(m) || err?.code === 'email_address_not_authorized') return 'This sender cannot deliver to that address. Check the Resend sender domain and recipient in the Supabase Auth logs.';
-    if (/error sending.*email|smtp/i.test(m)) return 'Supabase rejected the email send. See error details below, then check Authentication > Logs and Resend > Emails for this attempt.';
+    if (/email address not authorized|can only send.*team|email_address_not_authorized/i.test(m) || err?.code === 'email_address_not_authorized') return 'Email delivery is restricted to Supabase project team addresses. The site owner must configure custom SMTP to send to other Gmail addresses.';
+    if (/error sending.*email|smtp/i.test(m)) return 'Supabase could not send the email (' + m + '). Check SMTP Settings and Auth logs.';
     if (/signups not allowed|signup is disabled/i.test(m)) return 'Sign ups are turned off in Supabase. Enable "Allow new users to sign up" in Auth settings.';
     if (/failed to fetch|networkerror/i.test(m)) return 'Couldn\'t reach Supabase. Check your internet connection and the project URL in CONFIG.';
     if (err?.name === 'AbortError') return 'Supabase took too long to respond. Please try again.';
-    if (/rate limit|too many requests|security purposes/i.test(m)) return 'Rate limited. Wait before trying again; resending will not bypass the limit.';
+    if (/rate limit|too many requests|security purposes/i.test(m)) return 'Too many requests. Wait before trying again. The built-in email sender is limited to 2 emails per hour; a resend does not bypass that limit.';
     return m;
-}
-function authError(err) {
-    // Preserve the server response rather than guessing whether SMTP, quota or sender failed.
-    const detail = [err?.code && `code: ${err.code}`, err?.status && `HTTP ${err.status}`, err?.message && `message: ${err.message}`].filter(Boolean).join(' | ');
-    console.error('Supabase Auth request failed:', err);
-    return friendly(err) + (detail ? `\nSupabase response: ${detail}` : '');
-}
-function setupError(err) {
-    if (err?.code === 'PGRST202' || err?.code === '42883' || /could not find the function|does not exist/i.test(err?.message || '')) {
-        return 'Username database setup is missing. The site owner must run the username SQL in Supabase before signup or username login will work.';
-    }
-    return authError(err);
 }
 function meta() { return currentUser?.user_metadata || {}; }
 function displayName() { return meta().username || (currentUser?.email || '?').split('@')[0]; }
 
+function normalizeUsername(u) { return String(u || '').trim(); }
+function validUsername(u) { return /^[A-Za-z0-9_]{3,20}$/.test(u); }
+
+async function usernameTaken(username) {
+    const { data, error } = await sb.rpc('username_available', { uname: username });
+    if (error) throw error;
+    return data === false; // function returns true when available
+}
+
+async function emailForUsername(username) {
+    const { data, error } = await sb.rpc('get_email_for_username', { uname: username });
+    if (error) throw error;
+    return data || null;
+}
+
+async function ensureProfile(user, preferredUsername) {
+    if (!sb || !user) return;
+    const username = normalizeUsername(preferredUsername || user.user_metadata?.username || '');
+    if (!username) return;
+    const { error } = await sb.from('profiles').upsert(
+        { id: user.id, username, email: (user.email || '').toLowerCase() },
+        { onConflict: 'id' }
+    );
+    if (error) {
+        // Don't block sign-in if profile sync fails (e.g. username conflict for legacy users).
+        console.warn('Profile sync failed:', error.message);
+    }
+}
+
+async function getAuthSettings() {
+    if (!sb) throw new Error('Supabase library failed to load. Check your connection.');
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    try {
+        const response = await fetch(CONFIG.SUPABASE_URL + '/auth/v1/settings', {
+            headers: { apikey: CONFIG.SUPABASE_KEY },
+            cache: 'no-store',
+            signal: controller.signal
+        });
+        const settings = await response.json();
+        if (!response.ok) throw new Error(settings.msg || settings.message || 'Could not check Supabase email settings.');
+        return settings;
+    } finally {
+        clearTimeout(timeout);
+    }
+}
+
+async function requireEmailConfirmation() {
+    const settings = await getAuthSettings();
+    if (settings.external?.email === false) throw new Error('The site owner needs to enable Email authentication in Supabase.');
+    if (settings.disable_signup) throw new Error('Signups not allowed.');
+    // Supabase must enforce confirmation; hiding the signed-in UI is not a security boundary.
+    if (settings.mailer_autoconfirm !== false) throw new Error('Email confirmation is OFF in Supabase, so no signup code will be emailed. The site owner must turn Confirm email ON in Supabase Auth settings.');
+}
+
 function rememberPendingSignup() {
-    // Only the destination and resend deadline survive refresh, never the password or code.
+    // Only the destination, username and resend deadline survive refresh, never the password or code.
     try {
         if (pendingSignup) sessionStorage.setItem(PENDING_SIGNUP_KEY, JSON.stringify(pendingSignup));
         else sessionStorage.removeItem(PENDING_SIGNUP_KEY);
@@ -250,6 +330,7 @@ function restorePendingSignup() {
         if (saved && typeof saved.email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(saved.email) && age >= 0 && age < 86400000) {
             pendingSignup = {
                 email: saved.email,
+                username: typeof saved.username === 'string' ? saved.username : '',
                 createdAt: saved.createdAt,
                 resendAt: Math.min(Number(saved.resendAt) || 0, Date.now() + RESEND_WAIT_MS)
             };
@@ -274,7 +355,7 @@ function renderSignupStep() {
     $('verifyForm').hidden = !verifying;
     $('signupTitle').textContent = verifying ? 'Check your inbox' : 'Sign Up';
     $('signupSubtitle').textContent = verifying
-        ? 'Enter the 6-digit code from your email to finish signing up.'
+        ? 'Enter the confirmation code from your email to finish signing up.'
         : 'Create your account, then enter the confirmation code emailed to you.';
     $('verifyEmail').textContent = pendingSignup?.email || '';
     clearInterval(resendTimer);
@@ -282,9 +363,10 @@ function renderSignupStep() {
     if (verifying && pendingSignup.resendAt > Date.now()) resendTimer = setInterval(updateResendButton, 1000);
 }
 
-function beginVerification(email, justSent = false) {
+function beginVerification(email, username = '', justSent = false) {
     pendingSignup = {
         email,
+        username,
         createdAt: Date.now(),
         resendAt: justSent ? Date.now() + RESEND_WAIT_MS : 0
     };
@@ -316,16 +398,15 @@ function finishSignIn(authUser, notice) {
 /* ---------------- Auth state ---------------- */
 function renderAuth() {
     const signedIn = !!currentUser;
-    $('navSignup').classList.toggle('hidden', signedIn);
-    $('navSignin').classList.toggle('hidden', signedIn);
-    $('navUser').classList.toggle('hidden', !signedIn);
-    $('navUser').classList.toggle('inline-flex', signedIn);
-    $('navLogout').classList.toggle('hidden', !signedIn);
-    $('heroBtn').classList.toggle('hidden', signedIn);
-    $('accountCard').classList.toggle('hidden', !signedIn);
+    $('navSignup').style.display = signedIn ? 'none' : '';
+    $('navSignin').style.display = signedIn ? 'none' : '';
+    $('navUser').style.display = signedIn ? 'inline-flex' : 'none';
+    $('navLogout').style.display = signedIn ? '' : 'none';
+    $('heroBtn').style.display = signedIn ? 'none' : '';
+    $('accountCard').style.display = signedIn ? 'block' : 'none';
     if (signedIn) {
         const m = meta();
-        $('navUser').innerHTML = '<span class="size-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>' + escapeHtml(displayName());
+        $('navUser').innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>' + escapeHtml(displayName());
         $('heroCta').textContent = 'Welcome back, ' + displayName() + '!';
         $('secondaryblur').textContent = 'You are signed in. Your account details are below.';
         $('accAvatar').textContent = (displayName()[0] || 'S').toUpperCase();
@@ -349,47 +430,58 @@ $('suForm').addEventListener('submit', async e => {
     if (signupBusy) return;
     if (!sb) { msg('suMsg', 'Supabase library failed to load. Check your connection.'); return; }
     const email = $('suEmail').value.trim().toLowerCase();
-    const username = $('suUser').value.trim().toLowerCase();
+    const username = normalizeUsername($('suUser').value);
     const password = $('suPass').value;
     if (!email || !username || !password) { msg('suMsg', 'Fill in email, username and password.'); return; }
-    if (!/^[a-z0-9_]{3,24}$/.test(username)) { msg('suMsg', 'Username must be 3-24 letters, numbers or underscores.'); return; }
+    if (!validUsername(username)) { msg('suMsg', 'Username must be 3-20 characters and use only letters, numbers, or underscores.'); return; }
     if (password.length < 6) { msg('suMsg', 'Password must be at least 6 characters.'); return; }
 
     const btn = $('suSubmit');
     signupBusy = true;
-    btn.disabled = true; btn.textContent = 'Sending code...';
+    btn.disabled = true; btn.textContent = 'Checking...';
     msg('suMsg', '');
     try {
-        const { data: availability, error: checkError } = await sb.rpc('skibidi_check_availability', {
-            p_email: email, p_username: username
-        });
-        if (checkError) throw new Error(setupError(checkError));
-        if (availability?.email_taken) { msg('suMsg', 'An account with that email already exists. Sign in instead (or use Resend code if you have not confirmed it).'); return; }
-        if (availability?.username_taken) { msg('suMsg', 'That username is already taken. Choose another.'); return; }
-        if (!availability || typeof availability.email_taken !== 'boolean' || typeof availability.username_taken !== 'boolean') {
-            throw new Error('Could not check availability. The site owner must finish the username database setup in Supabase.');
+        // Block duplicate usernames before creating an auth user.
+        let taken = false;
+        try {
+            taken = await usernameTaken(username);
+        } catch (err) {
+            const m = String(err.message || err);
+            if (/username_available|function .* does not exist|schema cache|profiles/i.test(m)) {
+                throw new Error('Username check is not set up yet. Run the usernames SQL in Supabase SQL Editor first.');
+            }
+            throw err;
         }
+        if (taken) throw new Error('That username is already taken. Pick another one.');
+
+        await requireEmailConfirmation();
+        btn.textContent = 'Sending code...';
         suppressAuthUi = true;
         const { data, error } = await sb.auth.signUp({
             email, password,
             options: {
+                emailRedirectTo: window.location.href.split(/[?#]/)[0],
                 data: { username }
             }
         });
         if (error) throw error;
-        if (data?.session && data.user) {
-            finishSignIn(data.user, 'Signed in. To require a code, enable Confirm email in Supabase.');
-            return;
+
+        // Supabase may return an obfuscated/fake user for an existing email.
+        if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+            throw new Error('An account with this email already exists. Sign in instead.');
         }
-        if (!data?.user) throw new Error('Signup did not return a user. Try again later.');
-        if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-            msg('suMsg', 'That email may already have an account. Supabase did not request a new signup email. Try Sign In, or reset your password.');
-            return;
+
+        if (data.session) {
+            // Confirm email is OFF — we require the code flow.
+            await sb.auth.signOut({ scope: 'local' });
+            currentUser = null;
+            throw new Error('Supabase auto-confirmed this signup instead of sending a code. Turn Confirm email ON before creating another account.');
         }
-        beginVerification(email, true);
-        msg('suMsg', 'Signup request accepted by Supabase. That does not prove email delivery. If no code appears, check Supabase Authentication > Logs and Resend > Emails for this attempt.', 'info');
+
+        beginVerification(email, username, true);
+        msg('suMsg', 'Code sent. Check your inbox and enter it below.', 'info');
     } catch (err) {
-        msg('suMsg', err?.status || err?.code ? authError(err) : (err?.message || String(err)));
+        msg('suMsg', friendly(err));
     } finally {
         suppressAuthUi = false;
         signupBusy = false;
@@ -404,8 +496,8 @@ $('verifyForm').addEventListener('submit', async e => {
     e.preventDefault();
     if (confirmationBusy) return;
     if (!sb || !pendingSignup) { msg('suMsg', 'Start signing up or request a new confirmation code first.'); return; }
-    const token = $('suCode').value.trim();
-    if (!/^[0-9]{6}$/.test(token)) { msg('suMsg', 'Enter exactly 6 digits from your email.'); return; }
+    const token = $('suCode').value.replace(/\s/g, '');
+    if (!/^[0-9]{6}$/.test(token)) { msg('suMsg', 'Enter the 6-digit code from your email.'); return; }
     confirmationBusy = true;
     updateResendButton();
     $('verifySubmit').textContent = 'Verifying...';
@@ -418,6 +510,27 @@ $('verifyForm').addEventListener('submit', async e => {
         });
         if (error) throw error;
         if (!data.session || !data.user) throw new Error('No session was returned. Please request a new code and try again.');
+
+        // Reserve the username after confirmation (unique in DB).
+        const username = normalizeUsername(pendingSignup.username || data.user.user_metadata?.username || '');
+        if (username) {
+            const { error: profileErr } = await sb.from('profiles').upsert(
+                { id: data.user.id, username, email: pendingSignup.email.toLowerCase() },
+                { onConflict: 'id' }
+            );
+            if (profileErr) {
+                const pm = String(profileErr.message || '').toLowerCase();
+                if (/duplicate|unique|profiles_username/.test(pm)) {
+                    throw new Error('Your email is confirmed, but that username was taken while you were verifying. Sign in and contact the site owner, or try a different username next time.');
+                }
+                if (/profiles|relation|schema cache/.test(pm)) {
+                    console.warn('Profile table not set up yet:', profileErr.message);
+                } else {
+                    console.warn('Profile save failed:', profileErr.message);
+                }
+            }
+        }
+
         finishSignIn(data.user, 'Email confirmed. You are signed in!');
     } catch (err) {
         msg('suMsg', friendly(err));
@@ -436,6 +549,7 @@ $('resendCode').addEventListener('click', async () => {
     $('resendCode').textContent = 'Sending...';
     msg('suMsg', '');
     try {
+        await requireEmailConfirmation();
         const { error } = await sb.auth.resend({ type: 'signup', email: pendingSignup.email });
         if (error) throw error;
         pendingSignup.resendAt = Date.now() + RESEND_WAIT_MS;
@@ -447,7 +561,7 @@ $('resendCode').addEventListener('click', async () => {
             pendingSignup.resendAt = Date.now() + RESEND_WAIT_MS;
             rememberPendingSignup();
         }
-        msg('suMsg', authError(err));
+        msg('suMsg', friendly(err));
     } finally {
         confirmationBusy = false;
         renderSignupStep();
@@ -467,34 +581,47 @@ $('siForm').addEventListener('submit', async e => {
     e.preventDefault();
     if ($('siSubmit').disabled) return;
     if (!sb) { msg('siMsg', 'Supabase library failed to load. Check your connection.'); return; }
-    const identifier = $('siEmail').value.trim().toLowerCase();
+    const ident = $('siEmail').value.trim();
     const password = $('siPass').value;
-    if (!identifier || !password) { msg('siMsg', 'Enter your email or username and password.'); return; }
+    if (!ident || !password) { msg('siMsg', 'Enter your email/username and password.'); return; }
 
     const btn = $('siSubmit');
     btn.disabled = true; btn.textContent = 'Signing in...';
     msg('siMsg', '');
 
     try {
-        let email = identifier;
-        if (!identifier.includes('@')) {
-            if (!/^[a-z0-9_]{3,24}$/.test(identifier)) throw new Error('Wrong username or password.');
-            const { data: foundEmail, error: lookupError } = await sb.rpc('skibidi_login_email', { p_username: identifier });
-            if (lookupError) throw new Error(setupError(lookupError));
-            if (!foundEmail) throw new Error('Wrong username or password.');
-            email = foundEmail;
+        let email = ident.toLowerCase();
+        if (!ident.includes('@')) {
+            // Username login: resolve username -> email via DB function.
+            let resolved = null;
+            try {
+                resolved = await emailForUsername(ident);
+            } catch (err) {
+                const m = String(err.message || err);
+                if (/get_email_for_username|function .* does not exist|schema cache|profiles/i.test(m)) {
+                    throw new Error('Username login is not set up yet. Run the usernames SQL in Supabase SQL Editor, or sign in with your email for now.');
+                }
+                throw err;
+            }
+            if (!resolved) throw new Error('No account found with that username.');
+            email = String(resolved).toLowerCase();
         }
+
         const { data, error } = await sb.auth.signInWithPassword({ email, password });
         if (error?.code === 'email_not_confirmed' || /email not confirmed/i.test(error?.message || '')) {
-            beginVerification(email);
+            // We don't know the username here if they typed email; that's fine.
+            beginVerification(email, '', false);
             msg('suMsg', 'Confirm your email first. Enter the code you already received, or choose Resend code to request one.', 'info');
             return;
         }
         if (error) throw error;
         if (!data.session || !data.user) throw new Error('Sign in did not return a session. Please try again.');
+
+        // Self-heal profile for older accounts so username login works.
+        await ensureProfile(data.user, data.user.user_metadata?.username);
         finishSignIn(data.user, 'Signed in successfully.');
     } catch (err) {
-        msg('siMsg', err?.status || err?.code ? friendly(err) : (err?.message || String(err)));
+        msg('siMsg', friendly(err));
         $('siPass').select();
     } finally {
         btn.disabled = false;
